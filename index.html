@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <!-- 아이폰 홈 화면 앱 설정 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="영어카드" />
+  <meta name="theme-color" content="#F2F4F8" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <title>영어 문장 플래시카드</title>
+
+  <!-- 외부 CDN 없이 직접 작성한 스타일: 인터넷이 없어도 디자인이 그대로 보여요 -->
+  <style>
+    :root {
+      --bg: #F2F4F8; --card: #fff; --text: #0f172a; --sub: #475569; --muted: #94a3b8;
+      --line: #e2e8f0; --indigo: #4f46e5; --blue: #2563eb; --green: #059669; --rose: #f43f5e; --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+      overscroll-behavior: none; letter-spacing: -0.01em;
+    }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    input, textarea, select { font: inherit; font-size: 16px; color: var(--text); }
+    .hidden { display: none !important; }
+
+    #app { position: relative; max-width: 480px; margin: 0 auto; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+    @media (min-width: 560px) { #app { box-shadow: 0 0 0 1px #e5e7eb, 0 30px 60px -20px rgba(15,23,42,.2); } }
+
+    /* 상단 헤더 */
+    .topbar { padding: calc(env(safe-area-inset-top) + 10px) 18px 10px; background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 5; }
+    .topbar h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+    .top-chips { display: flex; gap: 6px; }
+    .hchip { font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+    .hchip.fire { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .hchip.fire.off { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
+    .hchip.goal { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .hchip.goal.done { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+
+    /* 화면(탭) 영역 */
+    .views { flex: 1; position: relative; overflow: hidden; }
+    .view { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 28px; display: none; scrollbar-width: none; }
+    .view::-webkit-scrollbar { display: none; }
+    .view.active { display: block; }
+    #view-study.active { display: flex; flex-direction: column; }
+    #view-study > * { flex-shrink: 0; } /* 화면이 짧아도 분류 탭이 눌려 잘리지 않게 */
+
+    /* 하단 탭바 (iOS 스타일) */
+    .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding: 6px 6px calc(env(safe-area-inset-bottom) + 4px); z-index: 5; }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .tab .ico { font-size: 22px; line-height: 1.1; filter: grayscale(1); opacity: .55; transition: all .15s; }
+    .tab.active { color: var(--indigo); }
+    .tab.active .ico { filter: none; opacity: 1; transform: scale(1.06); }
+
+    /* 공통 요소 */
+    .panel { background: var(--card); border-radius: 22px; padding: 18px; box-shadow: 0 10px 30px -14px rgba(15,23,42,.12); }
+    .panel h3 { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+    .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mt14 { margin-top: 14px; } .mb8 { margin-bottom: 8px; }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hint { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+    .sub { font-size: 13px; color: var(--sub); line-height: 1.55; }
+
+    .btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 14px 16px; border-radius: 16px; font-size: 15px; font-weight: 800; transition: transform .12s, background .15s, opacity .15s; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .4; pointer-events: none; }
+    .btn-primary { background: linear-gradient(90deg, #2563eb, #4f46e5); color: #fff; box-shadow: 0 8px 18px -8px rgba(79,70,229,.6); }
+    .btn-indigo { background: var(--indigo); color: #fff; }
+    .btn-soft { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .btn-green { background: var(--green); color: #fff; box-shadow: 0 6px 14px -8px rgba(5,150,105,.6); }
+    .btn-rose { background: var(--rose); color: #fff; box-shadow: 0 6px 14px -8px rgba(244,63,94,.6); }
+    .btn-white { background: #fff; border: 1px solid var(--line); color: #1e293b; }
+    .btn-dark { background: var(--text); color: #fff; }
+    .btn-gray { background: #f1f5f9; color: #334155; }
+    .btn-sm { width: auto; padding: 8px 11px; font-size: 12.5px; border-radius: 12px; }
+    .btn-ghost { background: none; color: var(--muted); font-size: 12.5px; padding: 8px; }
+    .icon-btn { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+    .icon-btn:active { transform: scale(.9); }
+    .ib-indigo { background: #eef2ff; } .ib-gray { background: #f1f5f9; } .ib-rose { background: #fff1f2; }
+
+    .pill { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: #4338ca; white-space: nowrap; }
+    .pill.green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
+    .badge.blue { background: #eff6ff; color: #2563eb; }
+    .badge.indigo { background: #eef2ff; color: #4f46e5; }
+    .badge.amber { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-weight: 800; }
+    .deck-tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 8px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pos { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+    .bar { width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #10b981, #14b8a6); border-radius: 999px; transition: width .35s; }
+
+    /* 묶음 선택 칩 (가로 스크롤) */
+    .chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--sub); white-space: nowrap; }
+    .chip .n { opacity: .55; margin-left: 5px; font-weight: 600; }
+    .chip.active { background: var(--text); border-color: var(--text); color: #fff; }
+
+    /* 홈 화면 추가 안내 배너 */
+    .install { display: flex; gap: 10px; align-items: flex-start; background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; border-radius: 16px; padding: 11px 12px; font-size: 12.5px; line-height: 1.5; margin-bottom: 10px; }
+    .install b { font-weight: 800; }
+    .install button { margin-left: auto; color: #6366f1; font-size: 16px; padding: 0 2px; }
+
+    /* 플래시카드 */
+    .card-area { flex: 1; display: flex; flex-direction: column; justify-content: center; margin: 12px 0; }
+    /* 카드 뒤집기(3D) */
+    .flashcard { perspective: 1400px; -webkit-perspective: 1400px; cursor: pointer; }
+    .flip-inner { display: grid; transition: transform .6s cubic-bezier(.3,.9,.3,1); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+    .flip-inner.instant { transition: none; }
+    .flashcard.flipped .flip-inner { transform: rotateY(180deg); }
+    .face { grid-area: 1 / 1; min-height: 370px; display: flex; flex-direction: column; padding: 18px 20px 14px; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+    .face.back { transform: rotateY(180deg); background: linear-gradient(180deg, #ffffff 0%, #f5f6ff 100%); }
+    .flashcard.flipped .front, .flashcard:not(.flipped) .back { pointer-events: none; }
+    .back-q { gap: 8px; padding: 10px 0 12px; }
+    .back-q .en-text { margin: 0; }
+    .back-q .speaking { margin: 2px 0 0; }
+    .ko-small { font-size: 15px; font-weight: 700; color: var(--sub); line-height: 1.45; word-break: keep-all; }
+    /* 판정 버튼 아이콘: 흰 동그라미 안에 표시해서 버튼 색과 구분돼요 */
+    .mk { width: 24px; height: 24px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; line-height: 1; flex: none; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .btn-rose .mk { color: var(--rose); }
+    .btn-green .mk { color: var(--green); }
+    .flashcard.anim-l { animation: inL .28s ease; }
+    .flashcard.anim-r { animation: inR .28s ease; }
+    @keyframes inL { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+    @keyframes inR { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+    .fc-q { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14px 0; gap: 12px; }
+    .ko-text { font-size: 27px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+    .en-text { font-size: 23px; font-weight: 800; color: #1e1b4b; line-height: 1.35; margin: 8px 0 12px; }
+
+
+    .speaking { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 12px; background: #eef2ff; color: #4338ca; border-radius: 12px; font-size: 12px; font-weight: 700; }
+    .waves { display: flex; gap: 2px; align-items: center; height: 14px; }
+    .waves i { width: 3px; height: 14px; border-radius: 9px; background: var(--indigo); animation: wave .75s ease-in-out infinite; }
+    .waves i:nth-child(2) { animation-delay: .15s; } .waves i:nth-child(3) { animation-delay: .3s; } .waves i:nth-child(4) { animation-delay: .45s; }
+    @keyframes wave { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+
+    .state-card { text-align: center; padding: 28px 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 370px; }
+    .state-card .big { font-size: 50px; margin-bottom: 10px; }
+    .state-card h2 { font-size: 20px; font-weight: 800; line-height: 1.4; word-break: keep-all; margin-bottom: 6px; }
+    .mini-stats { width: 100%; background: var(--bg); border-radius: 16px; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0 18px; }
+    .mini-stats div { background: #fff; border-radius: 12px; padding: 10px; }
+    .mini-stats small { display: block; font-size: 11.5px; font-weight: 700; color: var(--sub); margin-bottom: 3px; }
+    .mini-stats b { font-size: 18px; font-weight: 800; }
+
+    /* 듣기(자동 재생) */
+    .listen-card { min-height: 300px; display: flex; flex-direction: column; text-align: center; }
+    .ap-phase { margin: 18px auto 10px; font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 999px; background: #f1f5f9; color: var(--sub); }
+    .ap-phase.ko { background: #eff6ff; color: #2563eb; }
+    .ap-phase.think { background: #fef3c7; color: #92400e; }
+    .ap-phase.en { background: #eef2ff; color: #4f46e5; }
+    .ap-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    .ap-think { height: 6px; background: #fde68a; border-radius: 999px; overflow: hidden; margin: 10px 18px; visibility: hidden; }
+    .ap-think.on { visibility: visible; }
+    .ap-think > div { height: 100%; width: 100%; background: #f59e0b; border-radius: 999px; }
+    .ap-en { transition: filter .25s, opacity .25s; }
+    .ap-en.masked { filter: blur(9px); opacity: .45; }
+    .ap-controls { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 16px 0 4px; }
+    .ap-controls .side { width: 54px; height: 54px; border-radius: 50%; background: #fff; border: 1px solid var(--line); font-size: 20px; }
+    .ap-controls .play { width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #4f46e5); color: #fff; font-size: 30px; box-shadow: 0 12px 24px -10px rgba(79,70,229,.7); }
+    .ap-controls button:active { transform: scale(.93); }
+    .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #f1f5f9; }
+    .set-row:first-of-type { border-top: 0; }
+    .set-row > span { font-size: 14px; font-weight: 700; color: #1e293b; }
+    .seg { display: flex; background: #eef0f4; border-radius: 12px; padding: 3px; gap: 2px; }
+    .seg button { padding: 7px 11px; font-size: 13px; font-weight: 700; border-radius: 9px; color: #64748b; }
+    .seg button.on { background: #fff; color: var(--indigo); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+    .switch { position: relative; width: 50px; height: 30px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch span { position: absolute; inset: 0; background: #e2e8f0; border-radius: 999px; transition: .2s; }
+    .switch span::after { content: ""; position: absolute; width: 26px; height: 26px; left: 2px; top: 2px; background: #fff; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: .2s; }
+    .switch input:checked + span { background: #34c759; }
+    .switch input:checked + span::after { transform: translateX(20px); }
+
+    /* 기록(통계) */
+    .hero { text-align: center; padding: 16px 10px; }
+    .hero .num { font-size: 34px; font-weight: 900; letter-spacing: -0.03em; }
+    .hero small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-top: 2px; }
+    .ring { position: relative; width: 92px; height: 92px; margin: 0 auto; }
+    .ring svg { transform: rotate(-90deg); }
+    .ring .lbl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring .lbl b { font-size: 21px; font-weight: 900; } .ring .lbl span { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .motivate { text-align: center; font-size: 14px; font-weight: 700; color: #3730a3; background: #eef2ff; border-radius: 14px; padding: 11px 12px; line-height: 1.5; word-break: keep-all; }
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 140px; }
+    .week .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+    .week .cnt { font-size: 11px; font-weight: 800; color: var(--sub); }
+    .week .b { width: 100%; max-width: 30px; border-radius: 8px 8px 4px 4px; background: #c7d2fe; min-height: 4px; }
+    .week .b.hit { background: linear-gradient(180deg, #34d399, #10b981); }
+    .week .d { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+    .week .col.today .d { color: var(--indigo); font-weight: 900; }
+    .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .totals div { background: var(--bg); border-radius: 14px; padding: 12px; }
+    .totals small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); }
+    .totals b { font-size: 20px; font-weight: 900; }
+    .deck-prog { padding: 8px 0; }
+    .deck-prog .row-between { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .deck-prog .bar { height: 7px; }
+    .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .bdg { background: var(--bg); border-radius: 14px; padding: 12px 6px; text-align: center; }
+    .bdg .i { font-size: 28px; }
+    .bdg b { display: block; font-size: 12px; font-weight: 800; margin-top: 4px; }
+    .bdg small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; word-break: keep-all; }
+    .bdg.locked .i { filter: grayscale(1); opacity: .3; }
+    .bdg.locked b { color: var(--muted); }
+    .bdg.got { background: #fffbeb; box-shadow: inset 0 0 0 1px #fde68a; }
+
+    /* 관리 */
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 10px 0 6px; }
+    .input { width: 100%; padding: 13px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; outline: none; -webkit-appearance: none; appearance: none; }
+    .input:focus { border-color: #818cf8; background: #fff; box-shadow: 0 0 0 3px rgba(99,102,241,.15); }
+    textarea.input { min-height: 150px; resize: vertical; line-height: 1.5; font-size: 16px; }
+    select.input { background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+    .parse-info { font-size: 12.5px; font-weight: 700; margin-top: 8px; line-height: 1.6; color: var(--sub); }
+    .parse-info .ok { color: var(--green); } .parse-info .bad { color: var(--rose); }
+    .example { font-size: 12px; color: var(--sub); background: var(--bg); border-radius: 12px; padding: 10px 12px; line-height: 1.6; margin-top: 4px; }
+    .example code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #4338ca; }
+    .list-head { margin: 18px 2px 8px; }
+    .list-head h3 { font-size: 15px; font-weight: 800; }
+    .item { background: #fff; border-radius: 18px; padding: 13px 12px 13px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 14px -10px rgba(15,23,42,.15); }
+    .item + .item { margin-top: 8px; }
+    .item .txt { flex: 1; min-width: 0; }
+    .item .meta { display: flex; gap: 5px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+    .st { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+    .st.done { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .st.ing { background: #f1f5f9; color: #64748b; }
+    .item .ko { font-size: 12.5px; font-weight: 700; color: var(--sub); }
+    .item .en { font-size: 15px; font-weight: 800; line-height: 1.35; word-break: break-word; }
+    .deck-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid #f1f5f9; }
+    .deck-row:first-child { border-top: 0; }
+    .deck-row .nm { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .deck-row .ct { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .stack > * + * { margin-top: 8px; }
+
+    /* 알림(Toast) */
+    .toast { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 66px); transform: translate(-50%, -10px); width: calc(100% - 32px); max-width: 400px; background: rgba(15,23,42,.94); color: #fff; font-size: 14px; font-weight: 600; padding: 12px 14px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; opacity: 0; pointer-events: none; transition: all .25s; z-index: 60; box-shadow: 0 10px 30px -10px rgba(0,0,0,.4); }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .toast button { color: #a5b4fc; font-weight: 800; white-space: nowrap; }
+
+    /* 팝업(Modal) */
+    .modal-back { position: absolute; inset: 0; background: rgba(15,23,42,.45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 70; animation: fade .2s; }
+    .modal { background: #fff; border-radius: 24px; padding: 22px 20px 18px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,.35); animation: pop .22s cubic-bezier(.22,1,.36,1); max-height: 90%; overflow-y: auto; }
+    .modal .m-icon { font-size: 34px; margin-bottom: 6px; }
+    .modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .modal .m-desc { font-size: 13.5px; color: var(--sub); line-height: 1.6; word-break: keep-all; }
+    .modal .field { text-align: left; }
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.92); } }
+
+    /* 축하 꽃가루 */
+    .confetti { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; z-index: 80; pointer-events: none; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--rot)); } }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 상단 헤더: 화면 제목 + 연속 학습일 + 오늘 목표 -->
+  <header class="topbar">
+    <h1 id="page-title">📖 학습하기</h1>
+    <div class="top-chips">
+      <span class="hchip fire" id="h-streak">🔥 0일</span>
+      <span class="hchip goal" id="h-goal">🎯 0/20</span>
+    </div>
+  </header>
+
+  <div class="views">
+
+    <!-- ============ 1. 학습하기 ============ -->
+    <section class="view active" id="view-study">
+      <div class="install hidden" id="install-banner">
+        <span>📲</span>
+        <span>Safari 아래쪽 <b>공유 버튼(□↑)</b> → <b>'홈 화면에 추가'</b>를 누르면 앱처럼 쓸 수 있어요.</span>
+        <button onclick="dismissInstall()" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="chips" id="study-chips"></div>
+
+      <div class="row-between mt8">
+        <div class="row" style="flex-wrap:wrap">
+          <span class="pill green" id="memorized-counter">외운 문장 0 / 0</span>
+          <span class="pill" id="remaining-counter">남은 카드 0장</span>
+        </div>
+        <div class="row" style="flex:none">
+          <button class="btn btn-white btn-sm" id="btn-shuffle" onclick="shuffleCards()">🔀 섞기</button>
+          <button class="btn btn-white btn-sm" id="btn-restart" onclick="confirmRestart()">🔄 처음부터</button>
+        </div>
+      </div>
+      <div class="bar mt10"><div id="progress-bar"></div></div>
+
+      <div class="card-area">
+        <!-- 플래시카드 -->
+        <div class="flashcard" id="flashcard" onclick="handleCardTap(event)">
+          <div class="flip-inner" id="flip-inner">
+            <!-- 앞면: 한글 문제 -->
+            <div class="panel face front">
+              <div class="row-between">
+                <span class="deck-tag fc-deck"></span>
+                <span class="pos fc-pos"></span>
+              </div>
+              <div class="fc-q">
+                <span class="badge amber hidden" id="retry-badge">🔁 다시 나온 문장 (복습)</span>
+                <span class="badge blue">한글 뜻을 보고 영어로 말해 보세요</span>
+                <p class="ko-text" id="korean-text"></p>
+              </div>
+              <button class="btn btn-primary" onclick="revealAnswer()">👀 정답 확인하기</button>
+              <p class="hint" style="margin-top:6px">카드를 탭해도 뒤집혀요</p>
+            </div>
+
+            <!-- 뒷면: 영어 정답 -->
+            <div class="panel face back">
+              <div class="row-between">
+                <span class="deck-tag fc-deck"></span>
+                <span class="pos fc-pos"></span>
+              </div>
+              <div class="fc-q back-q">
+                <p class="ko-small" id="korean-text-back"></p>
+                <span class="badge indigo">🇺🇸 정답 영어 문장</span>
+                <p class="en-text" id="english-text"></p>
+                <div class="speaking hidden" id="speaking-indicator">
+                  <span class="waves"><i></i><i></i><i></i><i></i></span><span>발음 재생 중...</span>
+                </div>
+              </div>
+              <div class="grid2 mb8">
+                <button class="btn btn-indigo" style="padding:12px" onclick="speakCurrent(0.95)">🔊 발음 듣기</button>
+                <button class="btn btn-soft" style="padding:12px" onclick="speakCurrent(0.65)">🐢 천천히 듣기</button>
+              </div>
+              <div class="grid2">
+                <button class="btn btn-rose" onclick="markNotMemorized()"><span class="mk">✕</span>외우지 못했다</button>
+                <button class="btn btn-green" onclick="markMemorized()"><span class="mk">✓</span>외웠다</button>
+              </div>
+              <button class="btn btn-ghost" onclick="hideAnswer()">🔄 앞면으로 다시 뒤집기</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 완료 화면 -->
+        <div class="panel state-card hidden" id="complete-state">
+          <div class="big">🏆</div>
+          <h2 id="complete-title">모든 문장을 외웠어요!</h2>
+          <p class="sub" id="complete-msg"></p>
+          <div class="mini-stats">
+            <div><small>완료한 문장</small><b id="stat-total" style="color:var(--green)">0문장</b></div>
+            <div><small>복습 횟수</small><b id="stat-retry" style="color:var(--amber)">0회</b></div>
+            <div><small>오늘 공부한 문장</small><b id="stat-today" style="color:var(--indigo)">0</b></div>
+            <div><small>연속 학습</small><b id="stat-streak" style="color:#ea580c">0일</b></div>
+          </div>
+          <div class="stack" style="width:100%">
+            <button class="btn btn-indigo" onclick="restartStudy(false)">🔄 처음부터 다시 학습하기</button>
+            <button class="btn btn-gray" onclick="restartStudy(true)">🔀 순서 섞어서 다시 학습하기</button>
+            <button class="btn btn-ghost" onclick="switchTab('listen')">🎧 자동 재생으로 복습하기</button>
+          </div>
+        </div>
+
+        <!-- 문장이 없을 때 -->
+        <div class="panel state-card hidden" id="empty-state">
+          <div class="big">📭</div>
+          <h2>학습할 문장이 없어요</h2>
+          <p class="sub" style="margin-bottom:18px">[관리] 탭에서 문장을 추가하거나<br />다른 묶음을 선택해 보세요.</p>
+          <button class="btn btn-indigo" style="width:auto;padding:12px 20px" onclick="switchTab('manage')">문장 관리로 이동하기</button>
+        </div>
+      </div>
+
+      <div id="bottom-nav">
+        <div class="grid2">
+          <button class="btn btn-white" id="btn-prev" onclick="prevCard()">⬅️ 이전</button>
+          <button class="btn btn-dark" id="btn-next" onclick="nextCard()">다음 ➡️</button>
+        </div>
+        <p class="hint">💡 카드를 좌우로 밀어서 넘길 수 있어요 · '외우지 못했다'는 3~4장 뒤에 다시 나와요</p>
+      </div>
+    </section>
+
+    <!-- ============ 2. 듣기 (자동 재생) ============ -->
+    <section class="view" id="view-listen">
+      <div class="chips" id="listen-chips"></div>
+
+      <div class="panel listen-card mt8">
+        <div class="row-between">
+          <span class="deck-tag" id="ap-deck"></span>
+          <span class="pos" id="ap-pos"></span>
+        </div>
+        <div class="ap-phase" id="ap-phase">▶ 재생 버튼을 눌러 시작하세요</div>
+        <div class="ap-body">
+          <p class="ko-text" id="ap-ko"></p>
+          <div class="ap-think" id="ap-think"><div id="ap-think-bar"></div></div>
+          <p class="en-text ap-en" id="ap-en"></p>
+        </div>
+      </div>
+
+      <div class="ap-controls">
+        <button class="side" onclick="apStep(-1)" aria-label="이전 문장">⏮</button>
+        <button class="play" id="ap-play" onclick="apToggle()" aria-label="재생">▶</button>
+        <button class="side" onclick="apStep(1)" aria-label="다음 문장">⏭</button>
+      </div>
+      <p class="hint" id="ap-summary"></p>
+
+      <div class="panel mt12">
+        <h3>⚙️ 재생 설정</h3>
+        <div class="set-row"><span>생각할 시간</span><div class="seg" id="seg-pause"></div></div>
+        <div class="set-row"><span>영어 반복</span><div class="seg" id="seg-repeat"></div></div>
+        <div class="set-row"><span>영어 속도</span><div class="seg" id="seg-rate"></div></div>
+        <div class="set-row"><span>한글도 소리로 읽기</span><label class="switch"><input type="checkbox" id="opt-readko" onchange="setAp('readKo', this.checked)"><span></span></label></div>
+        <div class="set-row"><span>안 외운 문장만</span><label class="switch"><input type="checkbox" id="opt-onlynew" onchange="setAp('onlyNew', this.checked)"><span></span></label></div>
+        <div class="set-row"><span>순서 섞기</span><label class="switch"><input type="checkbox" id="opt-shuffle" onchange="setAp('shuffle', this.checked)"><span></span></label></div>
+      </div>
+      <p class="hint">💡 한글 → 생각할 시간 → 영어 발음 순서로 계속 이어서 들려줘요.<br />iPhone 화면이 꺼지면 소리가 멈출 수 있어서, 재생 중에는 화면 꺼짐을 막아 둬요.</p>
+    </section>
+
+    <!-- ============ 3. 기록 (동기부여) ============ -->
+    <section class="view" id="view-stats">
+      <div class="motivate" id="st-motivate"></div>
+      <div class="grid2 mt10">
+        <div class="panel hero">
+          <div style="font-size:30px">🔥</div>
+          <div class="num" id="st-streak">0일</div>
+          <small id="st-best">최고 기록 0일</small>
+        </div>
+        <div class="panel hero">
+          <div class="ring">
+            <svg width="92" height="92" viewBox="0 0 92 92">
+              <circle cx="46" cy="46" r="38" fill="none" stroke="#e0e7ff" stroke-width="10" />
+              <circle id="st-ring" cx="46" cy="46" r="38" fill="none" stroke="#4f46e5" stroke-width="10" stroke-linecap="round" stroke-dasharray="238.76" stroke-dashoffset="238.76" style="transition:stroke-dashoffset .5s" />
+            </svg>
+            <div class="lbl"><b id="st-today">0</b><span id="st-goal">/ 20</span></div>
+          </div>
+          <small style="margin-top:6px">오늘 공부한 문장</small>
+        </div>
+      </div>
+
+      <div class="panel mt10">
+        <h3>📅 최근 7일</h3>
+        <div class="week" id="st-week"></div>
+      </div>
+
+      <div class="panel mt10">
+        <h3>📈 누적 기록</h3>
+        <div class="totals" id="st-totals"></div>
+      </div>
+
+      <div class="panel mt10">
+        <h3>📦 묶음별 진도</h3>
+        <div id="st-decks"></div>
+      </div>
+
+      <div class="panel mt10">
+        <h3>🏅 배지 <span class="pos" id="st-badge-count" style="margin-left:auto"></span></h3>
+        <div class="badges" id="st-badges"></div>
+      </div>
+
+      <div class="panel mt10">
+        <div class="row-between">
+          <h3 style="margin:0">🎯 하루 목표</h3>
+          <div class="seg" id="seg-goal"></div>
+        </div>
+        <p class="sub mt8" style="font-size:12px">카드 학습(외웠다/외우지 못했다)과 자동 재생으로 들은 문장이 모두 포함돼요.</p>
+      </div>
+    </section>
+
+    <!-- ============ 4. 관리 ============ -->
+    <section class="view" id="view-manage">
+      <!-- 문장 추가 -->
+      <div class="panel">
+        <div class="row-between" style="margin-bottom:4px">
+          <h3 style="margin:0">✍️ 문장 추가</h3>
+          <div class="seg" id="seg-addmode">
+            <button class="on" data-mode="one" onclick="setAddMode('one')">한 문장</button>
+            <button data-mode="bulk" onclick="setAddMode('bulk')">여러 문장</button>
+          </div>
+        </div>
+
+        <form id="form-one" onsubmit="addOne(event)">
+          <div class="field"><label for="in-ko">한글 뜻</label><input id="in-ko" class="input" placeholder="예: 커피 한 잔 주시겠어요?" autocomplete="off" /></div>
+          <div class="field"><label for="in-en">영어 문장</label><input id="in-en" class="input" placeholder="예: Can I have a cup of coffee?" autocomplete="off" autocapitalize="sentences" /></div>
+          <div class="field"><label for="in-deck">묶음</label><select id="in-deck" class="input"></select></div>
+          <button class="btn btn-primary mt14" type="submit">➕ 문장 추가하기</button>
+        </form>
+
+        <div id="form-bulk" class="hidden">
+          <div class="example">
+            한 줄에 한 문장씩, <b>한글 | 영어</b> 형식으로 붙여 넣으세요.<br />
+            <code>나 배불러. | I'm full.</code><br />
+            <code>비가 와. | It's raining.</code><br />
+            앞뒤 순서가 바뀌어도, 탭(엑셀 복사)으로 구분돼도 괜찮아요.
+          </div>
+          <div class="field"><label for="in-bulk">붙여넣기</label><textarea id="in-bulk" class="input" placeholder="나 배불러. | I'm full." oninput="previewBulk()"></textarea></div>
+          <div class="parse-info" id="bulk-info"></div>
+          <div class="field"><label for="in-bulk-deck">묶음</label><select id="in-bulk-deck" class="input"></select></div>
+          <button class="btn btn-primary mt14" id="btn-bulk" onclick="addBulk()">➕ 한 번에 추가하기</button>
+        </div>
+      </div>
+
+      <!-- 묶음 관리 -->
+      <div class="panel mt12">
+        <h3>📦 묶음 관리</h3>
+        <div id="deck-list"></div>
+        <form class="row mt10" onsubmit="addDeck(event)">
+          <input id="in-newdeck" class="input" placeholder="새 묶음 이름 (예: 여행 영어)" autocomplete="off" style="padding:11px 13px" />
+          <button class="btn btn-indigo btn-sm" type="submit" style="padding:12px 14px;flex:none">추가</button>
+        </form>
+      </div>
+
+      <!-- 문장 목록 -->
+      <div class="list-head row-between">
+        <h3>저장된 문장 <span class="pos" id="manage-count"></span></h3>
+        <span class="pos" id="manage-mem" style="color:var(--green)"></span>
+      </div>
+      <div class="chips" id="manage-chips"></div>
+      <input id="in-search" class="input mt6" placeholder="🔍 한글이나 영어로 검색" oninput="renderManageList()" autocomplete="off" style="background:#fff" />
+      <div id="cards-list" class="mt10"></div>
+
+      <!-- 백업 & 초기화 -->
+      <div class="panel mt14">
+        <h3>💾 백업 · 초기화</h3>
+        <p class="sub" style="font-size:12px;margin-bottom:10px">Safari와 홈 화면 앱은 저장 공간이 따로예요. 폰을 바꾸거나 옮길 때 백업 파일을 써 주세요.</p>
+        <div class="grid2">
+          <button class="btn btn-white" style="font-size:13.5px" onclick="exportBackup()">📤 백업 저장</button>
+          <button class="btn btn-white" style="font-size:13.5px" onclick="document.getElementById('in-file').click()">📥 백업 불러오기</button>
+        </div>
+        <input type="file" id="in-file" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+        <button class="btn btn-white mt8" style="font-size:13.5px" onclick="copyAsText()">📋 전체 문장 텍스트로 복사</button>
+        <div class="grid2 mt8">
+          <button class="btn btn-white" style="font-size:13.5px;color:#4338ca" onclick="confirmResetProgress()">📊 암기 기록 초기화</button>
+          <button class="btn btn-white" style="font-size:13.5px" onclick="restoreDefaults()" id="btn-restore">🔄 기본 문장 복원</button>
+        </div>
+        <button class="btn btn-ghost mt6" style="color:var(--rose)" onclick="confirmWipe()">⚠️ 모든 데이터 지우기</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 하단 탭바 -->
+  <nav class="tabbar">
+    <button class="tab active" data-tab="study" onclick="switchTab('study')"><span class="ico">📖</span>학습</button>
+    <button class="tab" data-tab="listen" onclick="switchTab('listen')"><span class="ico">🎧</span>듣기</button>
+    <button class="tab" data-tab="stats" onclick="switchTab('stats')"><span class="ico">📊</span>기록</button>
+    <button class="tab" data-tab="manage" onclick="switchTab('manage')"><span class="ico">📝</span>관리</button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <div id="modal-root"></div>
+</div>
+
+<script>
+/* =========================================================
+   1. 기본 데이터: 묶음(덱) + 기본 63문장
+   ========================================================= */
+const ETC = 'deck-etc';
+const DEFAULT_DECKS = [
+  { id: 'deck-im',   name: "I'm ~ (기분·상태)" },
+  { id: 'deck-its',  name: "It's ~ (상황 묘사)" },
+  { id: 'deck-ing',  name: "I'm ~ing (하는 중)" },
+  { id: 'deck-need', name: "I need ~ (필요해)" },
+  { id: 'deck-have', name: "I have ~ (있어·없어)" },
+  { id: ETC,         name: '기타' }
+];
+const DECK_COLORS = ['#4f46e5', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#059669', '#ca8a04', '#2563eb', '#64748b'];
+
+const RAW_DEFAULTS = [
+  ["나 피곤해.", "I'm tired."], ["나 목말라.", "I'm thirsty."], ["나 준비 다 됐어.", "I'm ready."],
+  ["나 지금 배고파.", "I'm hungry now."], ["나 약간 길을 잃었어.", "I'm a bit lost."], ["나 너무 신나!", "I'm so excited!"],
+  ["나 조금 지쳤어.", "I'm a little exhausted."], ["나 좀 긴장돼.", "I'm a bit nervous."], ["나 정말 감사해.", "I'm really grateful."],
+  ["나 여행할 생각에 신나.", "I'm excited to travel."], ["나 조금 긴장되지만, 준비됐어.", "I'm a bit nervous, but I'm ready."], ["나 떠날 준비 다 됐어.", "I'm ready to leave."],
+  ["날씨 좋다.", "It's nice."], ["춥다.", "It's cold."], ["늦었다.", "It's late."],
+  ["여기 붐빈다 (사람 많다).", "It's crowded."], ["조용하다.", "It's quiet."], ["좀 어둡다.", "It's a bit dark."],
+  ["맛있다!", "It's delicious."], ["비싸다.", "It's expensive."], ["괜찮아 (문제없어).", "It's okay."],
+  ["여기 정말 예쁘다.", "It's really beautiful here."], ["여기서 멀지 않아.", "It's not far from here."], ["이제 가야 할 시간이야.", "It's time to go now."],
+  ["나 커피 마시고 있어.", "I'm drinking coffee."], ["나 쉬고 있어.", "I'm taking a break."], ["나 좀 쉬어야겠어.", "I need to rest."],
+  ["나 와이파이 비밀번호가 필요해.", "I need the Wi-Fi password."], ["나 영수증 좀 필요해.", "I need a receipt."], ["나 생각할 시간이 좀 필요해.", "I need some time to think."],
+  ["나 지금 가야 해.", "I need to go now."], ["나 화장실 좀 가야겠어.", "I need to use the restroom."], ["나 휴대폰 충전해야 해.", "I need to charge my phone."],
+  ["나 공항에 갈 택시가 필요해.", "I need a taxi to the airport."], ["나 표를 먼저 사야 해.", "I need to buy a ticket first."], ["나 영어를 더 연습해야 해.", "I need to practice English more."],
+  ["나 잠깐 휴식이 필요해.", "I need a short break."], ["나 내 일정을 확인해야 해.", "I need to check my schedule."], ["나 오늘 밤에 잠을 좀 자야겠어.", "I need to get some sleep tonight."],
+  ["나 기다리고 있어.", "I'm waiting."], ["나 영어 공부하고 있어.", "I'm studying English."], ["나 내 휴대폰 확인하고 있어.", "I'm checking my phone."],
+  ["나 나갈 준비 하고 있어.", "I'm getting ready to go out."], ["나 지도 보고 있어.", "I'm looking at the map."], ["나 택시 찾는 중이야.", "I'm looking for a taxi."],
+  ["나 사진 찍고 있어.", "I'm taking a photo."], ["나 지금 영어 말하기 연습하고 있어.", "I'm practicing speaking English."], ["나 여기서 아주 좋은 시간을 보내고 있어.", "I'm having a great time here."],
+  ["나 여행을 정말 재미있게 즐기고 있어.", "I'm really enjoying the trip."], ["나 질문 있어.", "I have a question."], ["나 시간 있어.", "I have time."],
+  ["나 계획이 있어.", "I have a plan."], ["나 시간이 없어.", "I don't have time."], ["나 현금이 없어.", "I don't have any cash."],
+  ["나 감기 걸렸어.", "I have a cold."], ["나 예약했어요.", "I have a reservation."], ["나 좋은 생각이 있어.", "I have a good idea."],
+  ["나 머리가 아파 (두통이 있어).", "I have a headache."], ["나 내일 비행기가 있어 (내일 비행기 타야 해).", "I have a flight tomorrow."], ["나 여기에 친구가 한 명 있어.", "I have a friend here."],
+  ["나 너한테 물어볼 게 하나 있어.", "I have something to ask you."], ["나 물 좀 필요해.", "I need some water."], ["나 도움이 필요해.", "I need some help."]
+];
+
+// 영어 문장 패턴을 보고 묶음을 자동으로 골라 줘요
+function guessDeck(en) {
+  const s = String(en).trim().toLowerCase().replace(/[’`]/g, "'");
+  if (/^i need\b/.test(s)) return 'deck-need';
+  if (/^i('m| am) (\w+ly )?\w+ing\b/.test(s)) return 'deck-ing';
+  if (/^i('m| am)\b/.test(s)) return 'deck-im';
+  if (/^it('s| is)\b/.test(s)) return 'deck-its';
+  if (/^i (have|don't have|do not have|had|didn't have)\b/.test(s)) return 'deck-have';
+  return ETC;
+}
+
+const DEFAULT_CARDS = RAW_DEFAULTS.map(([ko, en], i) => ({ id: 'def-' + (i + 1), order: i + 1, ko, en, deckId: guessDeck(en) }));
+
+const BADGES = [
+  { id: 'first',    icon: '🌱', name: '첫걸음',      desc: '첫 문장 외우기',          test: (t) => t.memorized >= 1 },
+  { id: 'goal1',    icon: '🎯', name: '목표 달성',    desc: '하루 목표 처음 달성',      test: (t) => t.goalDays >= 1 },
+  { id: 'streak3',  icon: '🔥', name: '3일 연속',     desc: '3일 연속 학습',           test: (t) => t.best >= 3 },
+  { id: 'streak7',  icon: '⚡', name: '일주일 연속',   desc: '7일 연속 학습',           test: (t) => t.best >= 7 },
+  { id: 'streak30', icon: '👑', name: '한 달 연속',    desc: '30일 연속 학습',          test: (t) => t.best >= 30 },
+  { id: 'rev100',   icon: '💪', name: '카드 100번',   desc: '카드 학습 100번',          test: (t) => t.reviewed >= 100 },
+  { id: 'rev500',   icon: '🏋️', name: '카드 500번',   desc: '카드 학습 500번',          test: (t) => t.reviewed >= 500 },
+  { id: 'mem50',    icon: '🧠', name: '50문장 암기',  desc: '외운 문장 50개',          test: (t) => t.memNow >= 50 },
+  { id: 'deck',     icon: '📦', name: '묶음 정복',    desc: '묶음 하나 전부 외우기',    test: (t) => t.deckDone },
+  { id: 'listen50', icon: '🎧', name: '귀가 트인다',  desc: '자동 재생 50문장 듣기',    test: (t) => t.listened >= 50 },
+  { id: 'listen300',icon: '🎶', name: '듣기 마스터',  desc: '자동 재생 300문장 듣기',   test: (t) => t.listened >= 300 },
+  { id: 'days30',   icon: '📆', name: '30일 학습',    desc: '공부한 날 30일',          test: (t) => t.days >= 30 }
+];
+
+const CHEERS = [
+  '꾸준한 반복이 실력을 만들어요. 정말 잘했어요!',
+  '오늘의 노력이 내일의 영어 한마디가 돼요 💬',
+  '이 문장들, 이제 입에서 자연스럽게 나올 거예요!',
+  '대단해요! 다른 묶음에도 도전해 볼까요?',
+  '자동 재생으로 한 번 더 들으면 더 오래 기억나요 🎧'
+];
+
+/* =========================================================
+   2. 상태 저장 / 불러오기
+   ========================================================= */
+const STORE = 'eflash_v3';
+let S = null;              // 앱 전체 상태
+let answerOpen = false;    // 정답 펼침 여부
+let currentTab = 'study';
+let manageFilter = 'all';
+let addMode = 'one';
+
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function defaultState() {
+  return {
+    decks: clone(DEFAULT_DECKS),
+    cards: clone(DEFAULT_CARDS),
+    memorized: {},
+    sessions: {},
+    studyFilter: 'all',
+    listenFilter: 'all',
+    settings: { dailyGoal: 20, ap: { pause: 3, repeat: 2, rate: 0.9, readKo: true, onlyNew: false, shuffle: false } },
+    activity: {},
+    bestStreak: 0,
+    badges: {},
+    goalCelebrated: '',
+    installDismissed: false
+  };
+}
+
+function load() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  if (raw && Array.isArray(raw.cards)) {
+    S = applyLoaded(raw);
+  } else {
+    S = defaultState();
+    migrateFromOldVersion();
+  }
+  normalize();
+  save();
+}
+
+function applyLoaded(raw) {
+  const d = defaultState();
+  const st = Object.assign(d, raw);
+  st.settings = Object.assign(defaultState().settings, raw.settings || {});
+  st.settings.ap = Object.assign(defaultState().settings.ap, (raw.settings || {}).ap || {});
+  if (!Array.isArray(st.decks)) st.decks = clone(DEFAULT_DECKS);
+  ['memorized', 'sessions', 'activity', 'badges'].forEach((k) => { if (!st[k] || typeof st[k] !== 'object') st[k] = {}; });
+  return st;
+}
+
+// 예전(제미나이 버전) 저장 데이터가 있으면 문장과 외운 기록을 가져와요
+function migrateFromOldVersion() {
+  try {
+    const old = JSON.parse(localStorage.getItem('my_english_flashcards_63_v2') || localStorage.getItem('my_english_flashcards_63_v1') || 'null');
+    if (Array.isArray(old) && old.length) {
+      S.cards = old.filter((x) => x && x.ko && x.en).map((x, i) => ({
+        id: String(x.id || uid()), order: Number(x.order) || i + 1, ko: x.ko, en: x.en, deckId: guessDeck(x.en)
+      }));
+    }
+    const p = JSON.parse(localStorage.getItem('my_english_flashcards_progress_v2') || 'null');
+    if (p && Array.isArray(p.memorizedIds)) p.memorizedIds.forEach((id) => { S.memorized[id] = true; });
+  } catch (e) {}
+}
+
+function normalize() {
+  if (!S.decks.some((d) => d.id === ETC)) S.decks.push({ id: ETC, name: '기타' });
+  const deckIds = new Set(S.decks.map((d) => d.id));
+  S.cards = S.cards.filter((c) => c && c.id && c.ko && c.en);
+  S.cards.forEach((c, i) => {
+    if (!deckIds.has(c.deckId)) c.deckId = ETC;
+    if (typeof c.order !== 'number') c.order = i + 1;
+  });
+  const ids = new Set(S.cards.map((c) => c.id));
+  Object.keys(S.memorized).forEach((k) => { if (!ids.has(k)) delete S.memorized[k]; });
+  if (S.studyFilter !== 'all' && !deckIds.has(S.studyFilter)) S.studyFilter = 'all';
+  if (S.listenFilter !== 'all' && !deckIds.has(S.listenFilter)) S.listenFilter = 'all';
+  Object.keys(S.sessions).forEach((k) => { if (k !== 'all' && !deckIds.has(k)) delete S.sessions[k]; });
+}
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(S)); }
+  catch (e) { toast('저장 공간이 부족해 저장하지 못했어요.'); }
+}
+
+/* =========================================================
+   3. 공통 도우미
+   ========================================================= */
+const byId = (id) => S.cards.find((c) => c.id === id);
+const deckById = (id) => S.decks.find((d) => d.id === id);
+const deckName = (id) => (deckById(id) || { name: '기타' }).name;
+function deckColor(id) { const i = S.decks.findIndex((d) => d.id === id); return id === ETC ? '#64748b' : DECK_COLORS[(i < 0 ? 0 : i) % DECK_COLORS.length]; }
+function deckTagStyle(id) { const c = deckColor(id); return `color:${c};background:${c}17`; }
+function cardsIn(filter) { return S.cards.filter((c) => filter === 'all' || c.deckId === filter).sort((a, b) => a.order - b.order); }
+function nextOrder() { return S.cards.reduce((m, c) => Math.max(m, c.order || 0), 0) + 1; }
+
+function chipsHTML(active, fnName) {
+  let html = `<button class="chip ${active === 'all' ? 'active' : ''}" onclick="${fnName}('all')">전체<span class="n">${S.cards.length}</span></button>`;
+  S.decks.forEach((d) => {
+    const n = S.cards.filter((c) => c.deckId === d.id).length;
+    if (d.id === ETC && n === 0) return;
+    html += `<button class="chip ${active === d.id ? 'active' : ''}" onclick="${fnName}('${d.id}')">${esc(d.name)}<span class="n">${n}</span></button>`;
+  });
+  return html;
+}
+function scrollActiveChip(containerId) {
+  const el = $(containerId).querySelector('.chip.active');
+  if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function deckOptions(withAuto) {
+  return (withAuto ? '<option value="auto">🪄 자동 분류 (문장 패턴으로)</option>' : '') +
+    S.decks.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+}
+
+/* 날짜 · 학습 기록 */
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const todayKey = () => ymd(new Date());
+function dayCount(key) { const a = S.activity[key]; return a ? (a.reviewed || 0) + (a.listened || 0) : 0; }
+const todayCount = () => dayCount(todayKey());
+function logActivity(kind) {
+  const k = todayKey();
+  const a = S.activity[k] || (S.activity[k] = { reviewed: 0, memorized: 0, listened: 0 });
+  a[kind] = (a[kind] || 0) + 1;
+}
+function currentStreak() {
+  const d = new Date();
+  if (dayCount(ymd(d)) === 0) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (dayCount(ymd(d)) > 0) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function totals() {
+  const t = { reviewed: 0, memorized: 0, listened: 0, days: 0, goalDays: 0 };
+  Object.values(S.activity).forEach((a) => {
+    t.reviewed += a.reviewed || 0; t.memorized += a.memorized || 0; t.listened += a.listened || 0;
+    const c = (a.reviewed || 0) + (a.listened || 0);
+    if (c > 0) t.days++;
+    if (c >= S.settings.dailyGoal) t.goalDays++;
+  });
+  t.best = S.bestStreak;
+  t.memNow = Object.keys(S.memorized).length;
+  t.deckDone = S.decks.some((d) => { const p = cardsIn(d.id); return p.length > 0 && p.every((c) => S.memorized[c.id]); });
+  return t;
+}
+
+// 학습할 때마다 연속 기록 · 목표 달성 · 배지를 확인해요
+function afterProgress() {
+  S.bestStreak = Math.max(S.bestStreak, currentStreak());
+  const msgs = [];
+  if (todayCount() >= S.settings.dailyGoal && S.goalCelebrated !== todayKey()) {
+    S.goalCelebrated = todayKey();
+    confetti();
+    msgs.push(`🎉 오늘 목표 ${S.settings.dailyGoal}문장 달성! 최고예요!`);
+  }
+  const t = totals();
+  BADGES.forEach((b) => {
+    if (!S.badges[b.id] && b.test(t)) {
+      S.badges[b.id] = todayKey();
+      if (!msgs.length) confetti();
+      msgs.push(`🏅 새 배지 획득: ${b.icon} ${b.name}`);
+    }
+  });
+  save();
+  updateHeader();
+  msgs.forEach((m, i) => setTimeout(() => toast(m), i * 2500));
+}
+
+function updateHeader() {
+  const streak = currentStreak();
+  const doneToday = dayCount(todayKey()) > 0;
+  const f = $('h-streak');
+  f.textContent = `🔥 ${streak}일`;
+  f.classList.toggle('off', !doneToday);
+  const g = $('h-goal');
+  const tc = todayCount(), goal = S.settings.dailyGoal;
+  g.textContent = tc >= goal ? `✅ ${tc}/${goal}` : `🎯 ${tc}/${goal}`;
+  g.classList.toggle('done', tc >= goal);
+}
+
+/* 알림(Toast) */
+let toastTimer = null;
+function toast(msg, action) {
+  const el = $('toast');
+  el.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button>${esc(action.label)}</button>` : '');
+  if (action) el.querySelector('button').onclick = () => { action.fn(); hideToast(); };
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, action ? 4500 : 2200);
+}
+function hideToast() { $('toast').classList.remove('show'); }
+
+/* 팝업(Modal) */
+function openModal({ icon = '', title, desc = '', body = '', confirm = '확인', cancel = '취소', danger = false, onConfirm, onOpen }) {
+  const root = $('modal-root');
+  root.innerHTML = `<div class="modal-back"><div class="modal">
+      ${icon ? `<div class="m-icon">${icon}</div>` : ''}
+      <h3>${esc(title)}</h3>
+      ${desc ? `<p class="m-desc">${desc}</p>` : ''}
+      ${body}
+      <div class="grid2 mt14">
+        <button class="btn btn-gray" data-m="cancel">${esc(cancel)}</button>
+        <button class="btn ${danger ? 'btn-rose' : 'btn-indigo'}" data-m="ok">${esc(confirm)}</button>
+      </div></div></div>`;
+  const back = root.firstElementChild;
+  back.addEventListener('click', (e) => { if (e.target === back) closeModal(); });
+  back.querySelector('[data-m="cancel"]').onclick = closeModal;
+  back.querySelector('[data-m="ok"]').onclick = () => { const r = onConfirm ? onConfirm() : true; if (r !== false) closeModal(); };
+  if (onOpen) onOpen(back);
+}
+function closeModal() { $('modal-root').innerHTML = ''; }
+
+/* 축하 꽃가루 */
+function confetti() {
+  const app = $('app');
+  const colors = ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#06b6d4', '#a855f7'];
+  for (let i = 0; i < 46; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+    p.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
+    p.style.animationDuration = 1.6 + Math.random() * 1.3 + 's';
+    p.style.animationDelay = Math.random() * 0.35 + 's';
+    app.appendChild(p);
+    setTimeout(() => p.remove(), 3400);
+  }
+}
+
+/* =========================================================
+   4. 탭 전환
+   ========================================================= */
+const TITLES = { study: '📖 학습하기', listen: '🎧 듣기', stats: '📊 나의 기록', manage: '📝 문장 관리' };
+function switchTab(name) {
+  if (currentTab === 'listen' && name !== 'listen' && AP.playing) apPause();
+  stopSpeak();
+  currentTab = name;
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  $('page-title').textContent = TITLES[name];
+  if (name === 'study') renderStudy();
+  if (name === 'listen') renderListen();
+  if (name === 'stats') renderStats();
+  if (name === 'manage') renderManage();
+  $('view-' + name).scrollTop = 0;
+}
+
+/* =========================================================
+   5. 학습하기
+   ========================================================= */
+// 묶음마다 학습 대기열(queue)과 현재 위치(pos)를 따로 기억해요.
+// 이전/다음은 위치만 움직이므로 원래 순서가 바뀌지 않아요.
+function getSession() {
+  const f = S.studyFilter;
+  const pool = cardsIn(f);
+  const want = new Set(pool.filter((c) => !S.memorized[c.id]).map((c) => c.id));
+  let s = S.sessions[f];
+  if (!s || !Array.isArray(s.queue)) {
+    s = S.sessions[f] = { queue: pool.filter((c) => want.has(c.id)).map((c) => ({ id: c.id, r: false })), pos: 0, retry: 0 };
+  } else {
+    s.queue = s.queue.filter((q) => want.has(q.id));
+    const inQ = new Set(s.queue.map((q) => q.id));
+    pool.forEach((c) => { if (want.has(c.id) && !inQ.has(c.id)) s.queue.push({ id: c.id, r: false }); });
+    if (!(s.pos >= 0 && s.pos < s.queue.length)) s.pos = 0;
+  }
+  return s;
+}
+
+function setStudyFilter(f) {
+  stopSpeak();
+  S.studyFilter = f;
+  answerOpen = false;
+  save();
+  renderStudy();
+  scrollActiveChip('study-chips');
+}
+
+function renderStudy(anim) {
+  $('study-chips').innerHTML = chipsHTML(S.studyFilter, 'setStudyFilter');
+  $('install-banner').classList.toggle('hidden', !shouldShowInstall());
+
+  const pool = cardsIn(S.studyFilter);
+  const s = getSession();
+  const total = pool.length;
+  const mem = pool.filter((c) => S.memorized[c.id]).length;
+  const rem = s.queue.length;
+
+  $('memorized-counter').textContent = `외운 문장 ${mem} / ${total}`;
+  $('remaining-counter').textContent = `남은 카드 ${rem}장`;
+  $('progress-bar').style.width = (total ? Math.round((mem / total) * 100) : 0) + '%';
+
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  $('btn-shuffle').disabled = total === 0;
+  $('btn-restart').disabled = total === 0;
+
+  if (total === 0) {
+    show('flashcard', false); show('complete-state', false); show('empty-state', true); show('bottom-nav', false);
+    return;
+  }
+  if (rem === 0) {
+    show('flashcard', false); show('empty-state', false); show('complete-state', true); show('bottom-nav', false);
+    $('complete-title').innerHTML = S.studyFilter === 'all' ? '축하해요! 🎉<br />모든 문장을 외웠어요!' : `축하해요! 🎉<br />'${esc(deckName(S.studyFilter))}' 완료!`;
+    $('complete-msg').textContent = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+    $('stat-total').textContent = `${total}문장`;
+    $('stat-retry').textContent = `${s.retry || 0}회`;
+    $('stat-today').textContent = `${todayCount()}문장`;
+    $('stat-streak').textContent = `${currentStreak()}일`;
+    return;
+  }
+
+  show('flashcard', true); show('complete-state', false); show('empty-state', false); show('bottom-nav', true);
+  $('btn-prev').disabled = rem <= 1;
+  $('btn-next').disabled = rem <= 1;
+
+  const item = s.queue[s.pos];
+  const card = byId(item.id);
+  $('retry-badge').classList.toggle('hidden', !item.r);
+  document.querySelectorAll('.fc-deck').forEach((tag) => {
+    tag.textContent = deckName(card.deckId);
+    tag.style.cssText = deckTagStyle(card.deckId);
+  });
+  document.querySelectorAll('.fc-pos').forEach((el) => { el.textContent = `${s.pos + 1} / ${rem}`; });
+  $('korean-text').textContent = card.ko;
+  $('english-text').textContent = card.en;
+  $('korean-text-back').textContent = card.ko;
+  applyAnswer(true);
+
+  if (anim) {
+    const fc = $('flashcard');
+    fc.classList.remove('anim-l', 'anim-r');
+    void fc.offsetWidth;
+    fc.classList.add(anim === 'r' ? 'anim-r' : 'anim-l');
+  }
+}
+
+// instant=true면 애니메이션 없이 바로 앞면으로 (새 카드의 정답이 비쳐 보이지 않게)
+function applyAnswer(instant) {
+  const inner = $('flip-inner');
+  if (instant) inner.classList.add('instant');
+  $('flashcard').classList.toggle('flipped', answerOpen);
+  if (instant) { void inner.offsetWidth; inner.classList.remove('instant'); }
+}
+function revealAnswer() { answerOpen = true; applyAnswer(); }
+function hideAnswer() { answerOpen = false; stopSpeak(); applyAnswer(); }
+
+// 스와이프 직후 생기는 '탭'은 무시해서, 넘긴 카드의 정답이 저절로 열리지 않게 해요
+let suppressTapUntil = 0;
+function handleCardTap(e) {
+  if (Date.now() < suppressTapUntil) return;
+  if (e.target.closest('button')) return;
+  if (!answerOpen) revealAnswer();
+}
+
+function markMemorized() {
+  const s = getSession();
+  if (!s.queue.length) return;
+  stopSpeak();
+  const it = s.queue.splice(s.pos, 1)[0];
+  S.memorized[it.id] = true;
+  if (s.pos >= s.queue.length) s.pos = 0;
+  answerOpen = false;
+  logActivity('reviewed'); logActivity('memorized');
+  save();
+  renderStudy('l');
+  if (s.queue.length) toast('⭕ 외웠어요!');
+  afterProgress();
+}
+
+function markNotMemorized() {
+  const s = getSession();
+  if (!s.queue.length) return;
+  stopSpeak();
+  const it = s.queue.splice(s.pos, 1)[0];
+  it.r = true;
+  s.retry = (s.retry || 0) + 1;
+  // 지금 위치부터 다시 줄을 세운 뒤, 3~4장 뒤에 끼워 넣어요
+  const rot = s.queue.slice(s.pos).concat(s.queue.slice(0, s.pos));
+  const k = Math.min(rot.length, 3 + Math.floor(Math.random() * 2));
+  rot.splice(k, 0, it);
+  s.queue = rot;
+  s.pos = 0;
+  answerOpen = false;
+  logActivity('reviewed');
+  save();
+  renderStudy('l');
+  toast(k === 0 ? '🔁 한 번 더 볼게요!' : `🔁 ${k}장 뒤에 다시 나와요!`);
+  afterProgress();
+}
+
+function moveCard(step) {
+  const s = getSession();
+  if (s.queue.length <= 1) { toast('남은 카드가 1장뿐이에요!'); return; }
+  stopSpeak();
+  s.pos = (s.pos + step + s.queue.length) % s.queue.length;
+  answerOpen = false;
+  save();
+  renderStudy(step > 0 ? 'l' : 'r');
+}
+const nextCard = () => moveCard(1);
+const prevCard = () => moveCard(-1);
+
+function shuffleCards() {
+  const s = getSession();
+  if (s.queue.length === 0) { restartStudy(true); return; }
+  if (s.queue.length <= 1) { toast('남은 카드가 2장 이상일 때 섞을 수 있어요!'); return; }
+  stopSpeak();
+  shuffleArr(s.queue);
+  s.pos = 0;
+  answerOpen = false;
+  save();
+  renderStudy('l');
+  toast('🔀 남은 카드 순서를 섞었어요!');
+}
+
+function confirmRestart() {
+  const name = S.studyFilter === 'all' ? '전체 문장' : `'${deckName(S.studyFilter)}' 묶음`;
+  openModal({
+    icon: '🔄', title: '처음부터 다시 할까요?',
+    desc: `${esc(name)}의 외운 기록을 지우고<br />원래 순서대로 다시 시작해요.`,
+    confirm: '다시 시작', onConfirm: () => restartStudy(false)
+  });
+}
+
+function restartStudy(doShuffle) {
+  stopSpeak();
+  const pool = cardsIn(S.studyFilter);
+  pool.forEach((c) => delete S.memorized[c.id]);
+  const queue = pool.map((c) => ({ id: c.id, r: false }));
+  if (doShuffle) shuffleArr(queue);
+  S.sessions[S.studyFilter] = { queue, pos: 0, retry: 0 };
+  answerOpen = false;
+  save();
+  renderStudy('l');
+  toast(doShuffle ? '🔀 섞어서 처음부터 시작해요!' : '🔄 처음부터 다시 시작해요!');
+}
+
+function setupSwipe() {
+  const el = $('flashcard');
+  let sx = 0, sy = 0;
+  el.addEventListener('touchstart', (e) => { sx = e.changedTouches[0].clientX; sy = e.changedTouches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      suppressTapUntil = Date.now() + 500;
+      if (dx < 0) nextCard(); else prevCard();
+    }
+  }, { passive: true });
+}
+
+/* =========================================================
+   6. 발음 (Web Speech API)
+   ========================================================= */
+let voices = [];
+function loadVoices() { if ('speechSynthesis' in window) voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+function pickVoice(lang) {
+  if (!voices.length) loadVoices();
+  if (lang.startsWith('en')) {
+    return voices.find((v) => /en[-_]US/i.test(v.lang) && /Samantha|Ava|Allison|Susan|Google US/i.test(v.name)) ||
+      voices.find((v) => /en[-_]US/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang));
+  }
+  return voices.find((v) => /^ko/i.test(v.lang) && /Yuna|유나/i.test(v.name)) || voices.find((v) => /^ko/i.test(v.lang));
+}
+
+// 말하기가 끝나면 resolve. iOS에서 onend가 안 오는 경우를 대비해 예상 시간 뒤 자동으로 넘어가요
+function speak(text, lang = 'en-US', rate = 0.95) {
+  return new Promise((resolve) => {
+    if (!('speechSynthesis' in window)) { resolve(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = rate; u.pitch = 1;
+    const v = pickVoice(lang);
+    if (v) u.voice = v;
+    let done = false;
+    const perChar = lang.startsWith('ko') ? 230 : 95;
+    const timer = setTimeout(() => finish(), Math.max(3000, (text.length * perChar) / rate + 2500));
+    function finish() { if (done) return; done = true; clearTimeout(timer); resolve(); }
+    u.onend = finish; u.onerror = finish;
+    window.__utter = u; // iOS 가비지 컬렉션으로 끊기는 것 방지
+    speechSynthesis.speak(u);
+  });
+}
+
+let speakToken = 0;
+function speakText(text, rate) {
+  if (!('speechSynthesis' in window)) { toast('이 브라우저는 음성 읽기를 지원하지 않아요.'); return; }
+  const tok = ++speakToken;
+  const go = () => {
+    setSpeaking(true);
+    speak(text, 'en-US', rate).then(() => { if (tok === speakToken) setSpeaking(false); });
+  };
+  if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); }
+  else go();
+}
+function speakCurrent(rate) {
+  const s = getSession();
+  if (!s.queue.length) return;
+  const card = byId(s.queue[s.pos].id);
+  if (card) speakText(card.en, rate);
+}
+function stopSpeak() {
+  speakToken++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  setSpeaking(false);
+}
+function setSpeaking(on) { $('speaking-indicator').classList.toggle('hidden', !on); }
+
+/* =========================================================
+   7. 듣기 (자동 재생): 한글 → 생각할 시간 → 영어
+   ========================================================= */
+const AP = { playing: false, run: 0, list: [], idx: 0 };
+let wakeLock = null;
+
+function setListenFilter(f) {
+  S.listenFilter = f;
+  save();
+  apRebuild(true);
+  renderListen();
+  scrollActiveChip('listen-chips');
+}
+
+function apBuildList() {
+  const cur = AP.list[AP.idx];
+  let pool = cardsIn(S.listenFilter);
+  if (S.settings.ap.onlyNew) pool = pool.filter((c) => !S.memorized[c.id]);
+  const ids = pool.map((c) => c.id);
+  if (S.settings.ap.shuffle) shuffleArr(ids);
+  AP.list = ids;
+  const j = cur ? ids.indexOf(cur) : -1;
+  AP.idx = j >= 0 ? j : 0; // 보던 문장 위치를 유지해요
+}
+function apRebuild(resetIdx) {
+  if (resetIdx) { AP.idx = 0; AP.list = []; }
+  apBuildList();
+  if (AP.playing) apRestart(); else apShow('idle');
+}
+
+function setAp(key, val) {
+  S.settings.ap[key] = val;
+  save();
+  if (key === 'onlyNew' || key === 'shuffle') apRebuild(true);
+  renderListenSettings();
+}
+
+function renderListen() {
+  $('listen-chips').innerHTML = chipsHTML(S.listenFilter, 'setListenFilter');
+  if (!AP.playing) apBuildList();
+  renderListenSettings();
+  apShow(AP.playing ? null : 'idle');
+}
+
+function segHTML(options, current, onclick) {
+  return options.map(([val, label]) => `<button class="${val === current ? 'on' : ''}" onclick="${onclick}(${JSON.stringify(val).replace(/"/g, '&quot;')})">${label}</button>`).join('');
+}
+function renderListenSettings() {
+  const a = S.settings.ap;
+  $('seg-pause').innerHTML = segHTML([[2, '2초'], [3, '3초'], [5, '5초'], [7, '7초']], a.pause, "setApNum.bind(null,'pause')");
+  $('seg-repeat').innerHTML = segHTML([[1, '1번'], [2, '2번'], [3, '3번']], a.repeat, "setApNum.bind(null,'repeat')");
+  $('seg-rate').innerHTML = segHTML([[0.9, '보통'], [0.7, '느리게']], a.rate, "setApNum.bind(null,'rate')");
+  $('opt-readko').checked = a.readKo;
+  $('opt-onlynew').checked = a.onlyNew;
+  $('opt-shuffle').checked = a.shuffle;
+  const n = AP.list.length;
+  $('ap-summary').textContent = n ? `${n}문장을 반복 재생해요 · 한 문장에 약 ${Math.round(estimateSec())}초` : '';
+}
+function setApNum(key, val) { setAp(key, val); }
+function estimateSec() { const a = S.settings.ap; return (a.readKo ? 2 : 1.5) + a.pause + a.repeat * (1.8 / a.rate) + (a.repeat - 1) * 0.8 + 1.5; }
+
+const PHASES = { idle: '▶ 재생 버튼을 눌러 시작하세요', paused: '⏸ 일시정지', ko: '🇰🇷 한글 뜻', think: '🤔 영어로 말해 보세요', en: '🇺🇸 영어 문장' };
+function apShow(phase) {
+  const n = AP.list.length;
+  const card = n ? byId(AP.list[AP.idx]) : null;
+  const ph = $('ap-phase');
+  if (!card) {
+    ph.textContent = '재생할 문장이 없어요';
+    ph.className = 'ap-phase';
+    $('ap-ko').textContent = S.settings.ap.onlyNew ? '이 묶음의 문장을 모두 외웠어요 🎉' : '';
+    $('ap-en').textContent = S.settings.ap.onlyNew ? "'안 외운 문장만'을 끄면 전체를 들을 수 있어요." : '[관리] 탭에서 문장을 추가해 보세요.';
+    $('ap-en').classList.remove('masked');
+    $('ap-deck').textContent = ''; $('ap-deck').style.cssText = '';
+    $('ap-pos').textContent = '';
+    $('ap-think').classList.remove('on');
+    return;
+  }
+  if (phase) {
+    ph.textContent = PHASES[phase];
+    ph.className = 'ap-phase ' + phase;
+    $('ap-en').classList.toggle('masked', phase === 'ko' || phase === 'think');
+    $('ap-think').classList.toggle('on', phase === 'think');
+  }
+  $('ap-ko').textContent = card.ko;
+  $('ap-en').textContent = card.en;
+  $('ap-deck').textContent = deckName(card.deckId);
+  $('ap-deck').style.cssText = deckTagStyle(card.deckId);
+  $('ap-pos').textContent = `${AP.idx + 1} / ${n}`;
+}
+
+function apToggle() { AP.playing ? apPause() : apPlay(); }
+
+function apPlay() {
+  if (!AP.list.length) apBuildList();
+  if (!AP.list.length) { toast('재생할 문장이 없어요.'); apShow('idle'); return; }
+  stopSpeak();
+  AP.playing = true;
+  $('ap-play').textContent = '⏸';
+  wakeOn();
+  apLoop(++AP.run);
+}
+function apPause() {
+  AP.playing = false;
+  AP.run++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  $('ap-play').textContent = '▶';
+  wakeOff();
+  apShow('paused');
+}
+function apRestart() {
+  AP.run++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const run = AP.run;
+  setTimeout(() => { if (AP.playing && run === AP.run) apLoop(++AP.run); }, 150);
+}
+function apStep(step) {
+  if (!AP.list.length) apBuildList();
+  if (!AP.list.length) return;
+  AP.idx = (AP.idx + step + AP.list.length) % AP.list.length;
+  if (AP.playing) { apShow('ko'); apRestart(); } else apShow('paused');
+}
+
+async function apLoop(run) {
+  const alive = () => AP.playing && run === AP.run;
+  while (alive()) {
+    const a = S.settings.ap;
+    const card = byId(AP.list[AP.idx]);
+    if (!card) { apBuildList(); if (!AP.list.length) { apPause(); apShow('idle'); return; } continue; }
+
+    apShow('ko');
+    if (a.readKo) await speak(card.ko, 'ko-KR', 1.0); else await sleep(1500);
+    if (!alive()) return;
+
+    apShow('think');
+    const bar = $('ap-think-bar');
+    bar.style.transition = 'none'; bar.style.width = '100%';
+    void bar.offsetWidth;
+    bar.style.transition = `width ${a.pause}s linear`; bar.style.width = '0%';
+    await sleep(a.pause * 1000);
+    if (!alive()) return;
+
+    apShow('en');
+    for (let r = 0; r < a.repeat; r++) {
+      await speak(card.en, 'en-US', a.rate);
+      if (!alive()) return;
+      if (r < a.repeat - 1) { await sleep(800); if (!alive()) return; }
+    }
+    logActivity('listened');
+    afterProgress();
+    await sleep(1500);
+    if (!alive()) return;
+
+    AP.idx = (AP.idx + 1) % AP.list.length;
+    if (AP.idx === 0 && a.shuffle) { AP.list = []; apBuildList(); }
+  }
+}
+
+async function wakeOn() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AP.playing) wakeOn(); });
+
+/* =========================================================
+   8. 나의 기록 (동기부여)
+   ========================================================= */
+function setGoal(n) { S.settings.dailyGoal = n; save(); updateHeader(); renderStats(); afterProgress(); }
+
+function renderStats() {
+  const t = totals();
+  const streak = currentStreak();
+  const tc = todayCount();
+  const goal = S.settings.dailyGoal;
+
+  let msg;
+  if (tc >= goal) msg = `🎉 오늘 목표 달성! ${streak}일째 꾸준히 하고 있어요.`;
+  else if (tc === 0 && streak > 0) msg = `🔥 오늘 공부하면 ${streak + 1}일 연속이에요! 끊기지 않게 한 장만 해 볼까요?`;
+  else if (tc === 0) msg = '👋 오늘의 첫 문장을 시작해 볼까요?';
+  else msg = `💪 오늘 목표까지 ${goal - tc}문장 남았어요!`;
+  $('st-motivate').textContent = msg;
+
+  $('st-streak').textContent = `${streak}일`;
+  $('st-best').textContent = `연속 학습 · 최고 ${S.bestStreak}일`;
+  $('st-today').textContent = tc;
+  $('st-goal').textContent = `/ ${goal}`;
+  const C = 2 * Math.PI * 38;
+  const ring = $('st-ring');
+  ring.setAttribute('stroke-dashoffset', C * (1 - Math.min(1, tc / goal)));
+  ring.setAttribute('stroke', tc >= goal ? '#10b981' : '#4f46e5');
+
+  // 최근 7일 막대
+  const days = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+  const counts = days.map((d) => dayCount(ymd(d)));
+  const max = Math.max(goal, ...counts, 1);
+  const names = ['일', '월', '화', '수', '목', '금', '토'];
+  $('st-week').innerHTML = days.map((d, i) => `
+    <div class="col ${i === 6 ? 'today' : ''}">
+      <span class="cnt">${counts[i] || ''}</span>
+      <div class="b ${counts[i] >= goal ? 'hit' : ''}" style="height:${Math.round((counts[i] / max) * 100)}%"></div>
+      <span class="d">${i === 6 ? '오늘' : names[d.getDay()]}</span>
+    </div>`).join('');
+
+  $('st-totals').innerHTML = `
+    <div><small>카드 학습</small><b>${t.reviewed}</b>번</div>
+    <div><small>지금 외운 문장</small><b style="color:var(--green)">${t.memNow}</b> / ${S.cards.length}</div>
+    <div><small>자동 재생으로 들은 문장</small><b>${t.listened}</b>개</div>
+    <div><small>공부한 날</small><b>${t.days}</b>일</div>`;
+
+  $('st-decks').innerHTML = S.decks.map((d) => {
+    const p = cardsIn(d.id);
+    if (!p.length) return '';
+    const m = p.filter((c) => S.memorized[c.id]).length;
+    const pct = Math.round((m / p.length) * 100);
+    return `<div class="deck-prog"><div class="row-between"><span class="row" style="min-width:0"><span class="dot" style="background:${deckColor(d.id)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.name)}</span></span><span style="color:var(--sub);flex:none">${m}/${p.length}${pct === 100 ? ' ✅' : ''}</span></div><div class="bar"><div style="width:${pct}%;background:${deckColor(d.id)}"></div></div></div>`;
+  }).join('') || '<p class="sub">아직 문장이 없어요.</p>';
+
+  const got = BADGES.filter((b) => S.badges[b.id]).length;
+  $('st-badge-count').textContent = `${got} / ${BADGES.length}`;
+  $('st-badges').innerHTML = BADGES.map((b) => `
+    <div class="bdg ${S.badges[b.id] ? 'got' : 'locked'}">
+      <div class="i">${b.icon}</div><b>${b.name}</b><small>${S.badges[b.id] ? S.badges[b.id].slice(5).replace('-', '/') + ' 획득' : b.desc}</small>
+    </div>`).join('');
+
+  $('seg-goal').innerHTML = segHTML([[10, '10'], [20, '20'], [30, '30'], [50, '50']], goal, 'setGoal');
+}
+
+/* =========================================================
+   9. 문장 관리
+   ========================================================= */
+function renderManage() {
+  const curOne = $('in-deck').value, curBulk = $('in-bulk-deck').value;
+  $('in-deck').innerHTML = deckOptions(true);
+  $('in-bulk-deck').innerHTML = deckOptions(true);
+  if (curOne) $('in-deck').value = curOne;
+  if (curBulk) $('in-bulk-deck').value = curBulk;
+  if (!$('in-deck').value) $('in-deck').value = 'auto';
+  if (!$('in-bulk-deck').value) $('in-bulk-deck').value = 'auto';
+  $('btn-restore').textContent = `🔄 기본 ${DEFAULT_CARDS.length}문장 복원`;
+  renderDeckList();
+  renderManageList();
+}
+
+function setAddMode(m) {
+  addMode = m;
+  document.querySelectorAll('#seg-addmode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  $('form-one').classList.toggle('hidden', m !== 'one');
+  $('form-bulk').classList.toggle('hidden', m !== 'bulk');
+  if (m === 'bulk') previewBulk();
+}
+
+const normEn = (s) => s.trim().toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
+function resolveDeck(sel, en) { return sel === 'auto' || !sel ? guessDeck(en) : sel; }
+
+function addOne(e) {
+  e.preventDefault();
+  const ko = $('in-ko').value.trim(), en = $('in-en').value.trim();
+  if (!ko) { toast('한글 뜻을 입력해 주세요!'); $('in-ko').focus(); return; }
+  if (!en) { toast('영어 문장을 입력해 주세요!'); $('in-en').focus(); return; }
+  if (S.cards.some((c) => normEn(c.en) === normEn(en))) { toast('이미 저장된 영어 문장이에요.'); return; }
+  const deckId = resolveDeck($('in-deck').value, en);
+  S.cards.push({ id: 'c-' + uid(), order: nextOrder(), ko, en, deckId });
+  save();
+  $('in-ko').value = ''; $('in-en').value = '';
+  renderManage();
+  toast(`✨ '${deckName(deckId)}'에 추가했어요!`);
+  $('in-ko').focus();
+}
+
+// 여러 줄 붙여넣기 분석: "한글 | 영어" 또는 탭 구분, 순서가 반대여도 자동 인식
+function parseBulk(text) {
+  const ok = [], bad = [], dup = [];
+  const seen = new Set(S.cards.map((c) => normEn(c.en)));
+  text.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (!t) return;
+    const parts = t.includes('|') ? t.split('|') : t.includes('\t') ? t.split('\t') : null;
+    if (!parts || parts.length < 2) { bad.push(i + 1); return; }
+    let a = parts[0].trim().replace(/^\d+\s*[.)]\s*/, '');
+    let b = parts.slice(1).join(' ').trim();
+    if (!a || !b) { bad.push(i + 1); return; }
+    if (!/[가-힣]/.test(a) && /[가-힣]/.test(b)) [a, b] = [b, a];
+    const key = normEn(b);
+    if (seen.has(key)) { dup.push(i + 1); return; }
+    seen.add(key);
+    ok.push({ ko: a, en: b });
+  });
+  return { ok, bad, dup };
+}
+
+function previewBulk() {
+  const text = $('in-bulk').value;
+  const info = $('bulk-info');
+  if (!text.trim()) { info.innerHTML = ''; $('btn-bulk').disabled = true; return; }
+  const { ok, bad, dup } = parseBulk(text);
+  let html = `<span class="ok">✅ ${ok.length}문장 인식</span>`;
+  if (dup.length) html += ` · <span style="color:var(--amber)">↩︎ 이미 있는 문장 ${dup.length}개 건너뜀</span>`;
+  if (bad.length) html += `<br /><span class="bad">⚠️ ${bad.slice(0, 6).join(', ')}${bad.length > 6 ? '…' : ''}번째 줄: '|' 구분 기호를 확인해 주세요</span>`;
+  if (ok.length) html += `<br />예) ${esc(ok[0].ko)} → <b>${esc(ok[0].en)}</b>`;
+  info.innerHTML = html;
+  $('btn-bulk').disabled = ok.length === 0;
+  $('btn-bulk').textContent = ok.length ? `➕ ${ok.length}문장 한 번에 추가하기` : '➕ 한 번에 추가하기';
+}
+
+function addBulk() {
+  const { ok } = parseBulk($('in-bulk').value);
+  if (!ok.length) { toast('추가할 문장이 없어요. 형식을 확인해 주세요.'); return; }
+  const sel = $('in-bulk-deck').value;
+  let order = nextOrder();
+  const used = {};
+  ok.forEach(({ ko, en }) => {
+    const deckId = resolveDeck(sel, en);
+    used[deckId] = (used[deckId] || 0) + 1;
+    S.cards.push({ id: 'c-' + uid() + order, order: order++, ko, en, deckId });
+  });
+  save();
+  $('in-bulk').value = '';
+  previewBulk();
+  renderManage();
+  const where = Object.keys(used).map((d) => `${deckName(d)} ${used[d]}`).join(', ');
+  toast(`✨ ${ok.length}문장 추가! (${where})`);
+}
+
+/* 묶음 관리 */
+function renderDeckList() {
+  $('deck-list').innerHTML = S.decks.map((d) => {
+    const n = S.cards.filter((c) => c.deckId === d.id).length;
+    return `<div class="deck-row">
+      <span class="dot" style="background:${deckColor(d.id)}"></span>
+      <span class="nm">${esc(d.name)}</span><span class="ct">${n}문장</span>
+      <button class="icon-btn ib-gray" onclick="renameDeck('${d.id}')" aria-label="이름 바꾸기">✏️</button>
+      ${d.id === ETC ? '<span style="width:38px"></span>' : `<button class="icon-btn ib-rose" onclick="deleteDeck('${d.id}')" aria-label="묶음 삭제">🗑️</button>`}
+    </div>`;
+  }).join('');
+}
+
+function addDeck(e) {
+  e.preventDefault();
+  const name = $('in-newdeck').value.trim();
+  if (!name) { toast('묶음 이름을 입력해 주세요!'); return; }
+  if (S.decks.some((d) => d.name === name)) { toast('같은 이름의 묶음이 있어요.'); return; }
+  const etcIdx = S.decks.findIndex((d) => d.id === ETC);
+  const deck = { id: 'deck-' + uid(), name };
+  S.decks.splice(etcIdx < 0 ? S.decks.length : etcIdx, 0, deck);
+  save();
+  $('in-newdeck').value = '';
+  renderManage();
+  $('in-deck').value = deck.id;
+  $('in-bulk-deck').value = deck.id;
+  toast(`📦 '${name}' 묶음을 만들었어요!`);
+}
+
+function renameDeck(id) {
+  const d = deckById(id);
+  openModal({
+    icon: '✏️', title: '묶음 이름 바꾸기',
+    body: `<div class="field"><input id="m-deckname" class="input" value="${esc(d.name)}" autocomplete="off" /></div>`,
+    confirm: '저장',
+    onConfirm: () => {
+      const v = $('m-deckname').value.trim();
+      if (!v) { toast('이름을 입력해 주세요!'); return false; }
+      d.name = v; save(); renderManage(); toast('✏️ 이름을 바꿨어요.');
+    }
+  });
+}
+
+function deleteDeck(id) {
+  const d = deckById(id);
+  const n = S.cards.filter((c) => c.deckId === id).length;
+  openModal({
+    icon: '🗑️', title: `'${d.name}' 묶음을 삭제할까요?`,
+    desc: n ? `안에 있는 ${n}문장은 지워지지 않고<br />'기타' 묶음으로 옮겨져요.` : '빈 묶음이에요.',
+    confirm: '삭제', danger: true,
+    onConfirm: () => {
+      S.cards.forEach((c) => { if (c.deckId === id) c.deckId = ETC; });
+      S.decks = S.decks.filter((x) => x.id !== id);
+      if (manageFilter === id) manageFilter = 'all';
+      normalize(); save(); renderManage(); toast('🗑️ 묶음을 삭제했어요.');
+    }
+  });
+}
+
+/* 문장 목록 */
+function setManageFilter(f) { manageFilter = f; renderManageList(); scrollActiveChip('manage-chips'); }
+
+function renderManageList() {
+  if (manageFilter !== 'all' && !deckById(manageFilter)) manageFilter = 'all';
+  $('manage-chips').innerHTML = chipsHTML(manageFilter, 'setManageFilter');
+  const q = $('in-search').value.trim().toLowerCase();
+  const pool = cardsIn(manageFilter);
+  const list = q ? pool.filter((c) => c.ko.toLowerCase().includes(q) || c.en.toLowerCase().includes(q)) : pool;
+  $('manage-count').textContent = `${list.length}개`;
+  $('manage-mem').textContent = `암기완료 ${pool.filter((c) => S.memorized[c.id]).length}개`;
+
+  if (!list.length) {
+    $('cards-list').innerHTML = `<div class="panel" style="text-align:center"><p class="sub">${q ? '검색 결과가 없어요.' : '이 묶음에는 아직 문장이 없어요.<br />위에서 문장을 추가해 보세요!'}</p></div>`;
+    return;
+  }
+  $('cards-list').innerHTML = list.map((c, i) => `
+    <div class="item">
+      <div class="txt">
+        <div class="meta">
+          <span class="st ${S.memorized[c.id] ? 'done' : 'ing'}">${S.memorized[c.id] ? '암기완료' : '학습중'}</span>
+          ${manageFilter === 'all' ? `<span class="deck-tag" style="${deckTagStyle(c.deckId)};font-size:10px;padding:2px 7px">${esc(deckName(c.deckId))}</span>` : ''}
+          <span class="ko">${i + 1}. ${esc(c.ko)}</span>
+        </div>
+        <div class="en">${esc(c.en)}</div>
+      </div>
+      <button class="icon-btn ib-indigo" onclick="speakCard('${c.id}')" aria-label="발음 듣기">🔊</button>
+      <button class="icon-btn ib-gray" onclick="editCard('${c.id}')" aria-label="수정">✏️</button>
+      <button class="icon-btn ib-rose" onclick="deleteCard('${c.id}')" aria-label="삭제">🗑️</button>
+    </div>`).join('');
+}
+
+function speakCard(id) { const c = byId(id); if (c) speakText(c.en, 0.95); }
+
+function editCard(id) {
+  const c = byId(id);
+  openModal({
+    icon: '✏️', title: '문장 수정하기',
+    body: `
+      <div class="field"><label>한글 뜻</label><input id="m-ko" class="input" value="${esc(c.ko)}" autocomplete="off" /></div>
+      <div class="field"><label>영어 문장</label><input id="m-en" class="input" value="${esc(c.en)}" autocomplete="off" /></div>
+      <div class="field"><label>묶음</label><select id="m-deck" class="input">${deckOptions(false)}</select></div>`,
+    confirm: '저장',
+    onOpen: () => { $('m-deck').value = c.deckId; },
+    onConfirm: () => {
+      const ko = $('m-ko').value.trim(), en = $('m-en').value.trim();
+      if (!ko || !en) { toast('한글 뜻과 영어 문장을 모두 입력해 주세요!'); return false; }
+      c.ko = ko; c.en = en; c.deckId = $('m-deck').value;
+      save(); renderManage(); toast('✏️ 수정했어요.');
+    }
+  });
+}
+
+function deleteCard(id) {
+  const c = byId(id);
+  if (!c) return;
+  stopSpeak();
+  const wasMem = !!S.memorized[id];
+  S.cards = S.cards.filter((x) => x.id !== id);
+  delete S.memorized[id];
+  save();
+  renderManage();
+  toast('🗑️ 문장을 삭제했어요.', {
+    label: '되돌리기',
+    fn: () => {
+      if (!deckById(c.deckId)) c.deckId = ETC;
+      S.cards.push(c);
+      if (wasMem) S.memorized[id] = true;
+      save(); renderManage();
+    }
+  });
+}
+
+/* 백업 · 초기화 */
+function exportBackup() {
+  const data = { app: 'english-flashcards', version: 3, exportedAt: new Date().toISOString(),
+    decks: S.decks, cards: S.cards, memorized: S.memorized, activity: S.activity, bestStreak: S.bestStreak, badges: S.badges, settings: S.settings };
+  const json = JSON.stringify(data, null, 2);
+  const name = `영어카드_백업_${todayKey()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: '영어카드 백업' }).catch(() => {});
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('📤 백업 파일을 저장했어요.');
+  }
+}
+
+function importBackup(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (err) { toast('백업 파일을 읽을 수 없어요.'); return; }
+    if (!data || !Array.isArray(data.cards)) { toast('올바른 백업 파일이 아니에요.'); return; }
+    openModal({
+      icon: '📥', title: '백업을 불러올까요?',
+      desc: `${data.cards.length}문장과 학습 기록으로<br />지금 데이터를 바꿔요.`,
+      confirm: '불러오기',
+      onConfirm: () => {
+        const keep = { installDismissed: S.installDismissed };
+        S = applyLoaded(Object.assign({}, data, { sessions: {}, studyFilter: 'all', listenFilter: 'all' }, keep));
+        normalize(); save(); updateHeader(); renderManage();
+        toast(`📥 ${S.cards.length}문장을 불러왔어요!`);
+      }
+    });
+  };
+  reader.readAsText(f);
+}
+
+function copyAsText() {
+  const text = S.cards.slice().sort((a, b) => a.order - b.order).map((c) => `${c.ko} | ${c.en}`).join('\n');
+  const fallback = () => openModal({
+    icon: '📋', title: '전체 문장 텍스트',
+    body: `<textarea class="input mt10" style="min-height:220px;font-size:16px" readonly>${esc(text)}</textarea>`,
+    confirm: '닫기', cancel: '닫기'
+  });
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast(`📋 ${S.cards.length}문장을 복사했어요!`), fallback);
+  } else fallback();
+}
+
+function confirmResetProgress() {
+  openModal({
+    icon: '📊', title: '암기 기록을 초기화할까요?',
+    desc: '문장은 그대로 두고, 외운 기록만<br />모두 0개로 되돌려요. (연속 학습 기록은 유지)',
+    confirm: '초기화', danger: true,
+    onConfirm: () => { S.memorized = {}; S.sessions = {}; save(); renderManage(); toast('📊 암기 기록을 초기화했어요.'); }
+  });
+}
+
+function restoreDefaults() {
+  const have = new Set(S.cards.map((c) => c.id));
+  const haveEn = new Set(S.cards.map((c) => normEn(c.en)));
+  const missing = DEFAULT_CARDS.filter((c) => !have.has(c.id) && !haveEn.has(normEn(c.en)));
+  if (!missing.length) { toast('기본 문장이 이미 모두 있어요!'); return; }
+  openModal({
+    icon: '🔄', title: `기본 문장 ${missing.length}개를 복원할까요?`,
+    desc: '지금 있는 문장은 그대로 두고,<br />빠진 기본 문장만 다시 넣어요.',
+    confirm: '복원',
+    onConfirm: () => {
+      DEFAULT_DECKS.forEach((d) => { if (!deckById(d.id)) S.decks.splice(Math.max(0, S.decks.length - 1), 0, clone(d)); });
+      missing.forEach((c) => S.cards.push(clone(c)));
+      normalize(); save(); renderManage();
+      toast(`🔄 기본 문장 ${missing.length}개를 복원했어요!`);
+    }
+  });
+}
+
+function confirmWipe() {
+  openModal({
+    icon: '⚠️', title: '모든 데이터를 지울까요?',
+    desc: '추가한 문장, 묶음, 암기 기록, 연속 학습 기록이<br /><b>모두 사라지고</b> 처음 상태로 돌아가요.<br />필요하면 먼저 백업해 주세요.',
+    confirm: '모두 지우기', danger: true,
+    onConfirm: () => { S = defaultState(); S.installDismissed = true; save(); updateHeader(); renderManage(); toast('처음 상태로 되돌렸어요.'); }
+  });
+}
+
+/* =========================================================
+   10. 홈 화면 설치 안내 · 오프라인(PWA) · 시작
+   ========================================================= */
+const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function shouldShowInstall() { return isIOS() && !isStandalone() && !S.installDismissed; }
+function dismissInstall() { S.installDismissed = true; save(); $('install-banner').classList.add('hidden'); }
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+window.addEventListener('DOMContentLoaded', () => {
+  load();
+  updateHeader();
+  setupSwipe();
+  renderStudy();
+  // 자정을 넘겨 앱을 다시 열었을 때 '오늘' 기록이 갱신되도록
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { updateHeader(); if (currentTab === 'stats') renderStats(); } });
+});
+</script>
+</body>
+</html>
