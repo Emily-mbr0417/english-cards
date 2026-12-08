@@ -1131,20 +1131,53 @@ function pickVoice(lang) {
   return voices.find((v) => /^ko/i.test(v.lang) && /Yuna|유나/i.test(v.name)) || voices.find((v) => /^ko/i.test(v.lang));
 }
 
+// iOS는 '사용자가 직접 누른 순간'에 첫 소리를 내야 그 뒤로도 소리가 나요.
+// 그래서 화면을 처음 터치할 때 들리지 않는 짧은 소리로 음성 기능을 깨워 둬요.
+let speechUnlocked = false;
+function unlockSpeech() {
+  if (speechUnlocked || !('speechSynthesis' in window)) return;
+  speechUnlocked = true;
+  try {
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+['touchend', 'click'].forEach((ev) => document.addEventListener(ev, unlockSpeech, { capture: true, passive: true }));
+
+// 앱을 다시 열었을 때 iOS 음성 기능이 멈춘 상태로 남아 있으면 풀어 줘요
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && 'speechSynthesis' in window && !AP.playing) {
+    try { speechSynthesis.cancel(); if (speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {}
+  }
+});
+
 // 말하기가 끝나면 resolve. iOS에서 onend가 안 오는 경우를 대비해 예상 시간 뒤 자동으로 넘어가요
-function speak(text, lang = 'en-US', rate = 0.95) {
+function speak(text, lang = 'en-US', rate = 0.95, useVoice = true) {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) { resolve(); return; }
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang; u.rate = rate; u.pitch = 1;
-    const v = pickVoice(lang);
+    u.lang = lang; u.rate = rate; u.pitch = 1; u.volume = 1;
+    const v = useVoice ? pickVoice(lang) : null;
     if (v) u.voice = v;
     let done = false;
     const perChar = lang.startsWith('ko') ? 230 : 95;
     const timer = setTimeout(() => finish(), Math.max(3000, (text.length * perChar) / rate + 2500));
     function finish() { if (done) return; done = true; clearTimeout(timer); resolve(); }
-    u.onend = finish; u.onerror = finish;
+    u.onend = finish;
+    u.onerror = (e) => {
+      const err = e && e.error;
+      // 고른 목소리로 재생이 안 되면, 기본 목소리로 한 번 더 시도해요
+      if (v && !done && err !== 'interrupted' && err !== 'canceled') {
+        done = true; clearTimeout(timer);
+        speak(text, lang, rate, false).then(resolve);
+        return;
+      }
+      finish();
+    };
     window.__utter = u; // iOS 가비지 컬렉션으로 끊기는 것 방지
+    if (speechSynthesis.paused) speechSynthesis.resume();
     speechSynthesis.speak(u);
   });
 }
@@ -1153,12 +1186,10 @@ let speakToken = 0;
 function speakText(text, rate) {
   if (!('speechSynthesis' in window)) { toast('이 브라우저는 음성 읽기를 지원하지 않아요.'); return; }
   const tok = ++speakToken;
-  const go = () => {
-    setSpeaking(true);
-    speak(text, 'en-US', rate).then(() => { if (tok === speakToken) setSpeaking(false); });
-  };
-  if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 80); }
-  else go();
+  // 버튼을 누른 그 순간에 바로 재생해야 iOS가 소리를 막지 않아요 (기다렸다 재생하면 무음이 될 수 있음)
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  setSpeaking(true);
+  speak(text, 'en-US', rate).then(() => { if (tok === speakToken) setSpeaking(false); });
 }
 function speakCurrent(rate) {
   const s = getSession();
