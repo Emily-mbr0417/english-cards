@@ -1,5 +1,5 @@
 // 오프라인 지원: 앱 파일을 폰에 저장해 두고, 인터넷이 되면 뒤에서 최신 버전으로 바꿔 둬요.
-const CACHE = 'eflash-v8';
+const CACHE = 'eflash-v9';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

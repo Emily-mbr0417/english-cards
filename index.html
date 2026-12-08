@@ -414,6 +414,7 @@
         <div class="set-row"><span>한글도 소리로 읽기</span><label class="switch"><input type="checkbox" id="opt-readko" onchange="setAp('readKo', this.checked)"><span></span></label></div>
         <div class="set-row"><span>안 외운 문장만</span><label class="switch"><input type="checkbox" id="opt-onlynew" onchange="setAp('onlyNew', this.checked)"><span></span></label></div>
         <div class="set-row"><span>순서 섞기</span><label class="switch"><input type="checkbox" id="opt-shuffle" onchange="setAp('shuffle', this.checked)"><span></span></label></div>
+        <div class="set-row"><span>무음 모드에서도 소리 내기<small style="display:block;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px">켜면 다른 앱 음악이 멈출 수 있어요</small></span><label class="switch"><input type="checkbox" id="opt-ignoremute" onchange="setIgnoreMute(this.checked)"><span></span></label></div>
       </div>
       <p class="hint">💡 한글 → 생각할 시간 → 영어 발음 순서로 계속 이어서 들려줘요.<br />iPhone 화면이 꺼지면 소리가 멈출 수 있어서, 재생 중에는 화면 꺼짐을 막아 둬요.</p>
     </section>
@@ -651,7 +652,7 @@ function defaultState() {
     sessions: {},
     studyFilter: 'all',
     listenFilter: 'all',
-    settings: { dailyGoal: 20, ap: { pause: 3, repeat: 2, rate: 0.9, readKo: true, onlyNew: false, shuffle: false } },
+    settings: { dailyGoal: 20, ignoreMute: true, ap: { pause: 3, repeat: 2, rate: 0.9, readKo: true, onlyNew: false, shuffle: false } },
     activity: {},
     bestStreak: 0,
     badges: {},
@@ -1144,7 +1145,49 @@ function unlockSpeech() {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-['touchend', 'click'].forEach((ev) => document.addEventListener(ev, unlockSpeech, { capture: true, passive: true }));
+['touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { unlockSpeech(); enablePlaybackMode(); }, { capture: true, passive: true }));
+
+/* 무음 모드(벨소리 끔)에서도 소리 내기
+   iOS는 웹페이지 소리를 '무음 스위치를 따르는 소리'로 취급해요.
+   1) 지원되는 iOS(17 이상)에서는 오디오 종류를 'playback(미디어 재생)'으로 바꾸고
+   2) 들리지 않는 아주 짧은 무음 오디오를 반복 재생해서, 이 앱을 음악 앱처럼 '미디어'로 인식시켜요. */
+let silentAudio = null;
+function silentWavUrl() {
+  const rate = 8000, n = rate / 2; // 0.5초 무음
+  const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function enablePlaybackMode() {
+  if (!S || !S.settings.ignoreMute || document.visibilityState !== 'visible') return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try {
+    if (!silentAudio) {
+      silentAudio = new Audio(silentWavUrl());
+      silentAudio.loop = true;
+      silentAudio.setAttribute('playsinline', '');
+      silentAudio.setAttribute('x-webkit-airplay', 'deny');
+    }
+    if (silentAudio.paused) silentAudio.play().catch(() => {});
+  } catch (e) {}
+}
+function disablePlaybackMode() {
+  try { if (silentAudio) silentAudio.pause(); } catch (e) {}
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {}
+}
+function setIgnoreMute(on) {
+  S.settings.ignoreMute = on;
+  save();
+  if (on) { enablePlaybackMode(); toast('🔔 무음 모드에서도 소리가 나요'); }
+  else { disablePlaybackMode(); toast('🔕 무음 스위치를 따라요'); }
+}
+// 앱을 내리면 무음 오디오를 멈춰서 배터리를 아끼고, 다시 터치하면 이어서 켜요
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && silentAudio) silentAudio.pause(); });
 
 // 앱을 다시 열었을 때 iOS 음성 기능이 멈춘 상태로 남아 있으면 풀어 줘요
 document.addEventListener('visibilitychange', () => {
@@ -1261,6 +1304,7 @@ function renderListenSettings() {
   $('opt-readko').checked = a.readKo;
   $('opt-onlynew').checked = a.onlyNew;
   $('opt-shuffle').checked = a.shuffle;
+  $('opt-ignoremute').checked = !!S.settings.ignoreMute;
   const n = AP.list.length;
   $('ap-summary').textContent = n ? `${n}문장을 반복 재생해요 · 한 문장에 약 ${Math.round(estimateSec())}초` : '';
 }
